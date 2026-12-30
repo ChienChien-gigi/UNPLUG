@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#141517" />
+  <title>失聯的彼岸 UNPLUG</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@200;300;400;500&family=Space+Mono:wght@400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="state-gate">
+  <!-- 細微真實牆面顆粒濾鏡 -->
+  <svg class="grain-svg" aria-hidden="true">
+    <filter id="plasterGrain">
+      <feTurbulence type="fractalNoise" baseFrequency="0.72" numOctaves="3" stitchTiles="stitch" />
+      <feColorMatrix type="saturate" values="0" />
+    </filter>
+    <rect width="100%" height="100%" filter="url(#plasterGrain)" opacity="0.065" />
+  </svg>
+
+  <!-- 滑鼠 / 觸控 / 陀螺儀柔和光影與水波層 -->
+  <div id="ambientLight" class="ambient-light" aria-hidden="true"></div>
+  <canvas id="rippleCanvas" class="ripple-canvas" aria-hidden="true"></canvas>
+
+  <!-- 極簡常駐狀態列 -->
+  <header class="hud" aria-hidden="true">
+    <div id="hudSignal" class="hud-left"></div>
+    <div id="hudTimer" class="hud-right"></div>
+  </header>
+
+  <!-- 滾動速度過快提醒 -->
+  <div id="speedNotice" class="speed-notice" aria-live="polite">太快了。速度過快會看不清變化與細節。</div>
+
+  <!-- 中途偷連網警告遮罩 -->
+  <div id="onlineOverlay" class="online-overlay" hidden>
+    <p class="overlay-poem">訊號已重新介入。<br />你隨時可以回到完美的世界，或再次失聯。</p>
+  </div>
+
+  <!-- 序幕：活體海報與飛航模式鎖 -->
+  <section id="gate" class="gate" aria-label="入口">
+    <div class="poster-stage" id="posterStage">
+      <img src="UNPLUG.jpg" alt="失聯的彼岸 UNPLUG" class="poster-img" id="posterImg" />
+      <div class="poster-vignette"></div>
+    </div>
+
+    <div class="gate-copy" id="gateCopy">
+      <p id="revisitBanner" class="revisit-banner" hidden></p>
+      <p id="gateStatus" class="gate-status">正在下載彼岸的空間。</p>
+      <button id="desktopPreviewBtn" class="desktop-preview-btn" type="button">模擬離線預覽</button>
+    </div>
+
+    <div id="signalLostFlash" class="signal-lost-flash" hidden>SIGNAL: LOST</div>
+  </section>
+
+  <!-- 一鏡到底主展間 -->
+  <main id="exhibition" class="exhibition" hidden>
+    <!-- 第一樂章｜前奏：進場的擁抱 -->
+    <section id="act1" class="act act-1">
+      <div id="fakeModal" class="fake-modal" role="dialog" aria-label="系統權限">
+        <p class="modal-title">「失聯的彼岸」想要取得你的權限</p>
+        <p class="modal-body">這座空間不會追蹤你的位置，但會稍微保留你的不完美。</p>
+        <div class="modal-actions">
+          <button type="button" class="modal-btn" data-allow="forget">允許忘記自己</button>
+          <span class="modal-divider"></span>
+          <button type="button" class="modal-btn" data-allow="imperfect">允許不完美</button>
+        </div>
+      </div>
+
+      <div id="breathZone" class="breath-zone" hidden>
+        <button id="breathRing" class="breath-ring" type="button" aria-label="按住光環">
+          <span class="breath-progress" id="breathProgress"></span>
+        </button>
+        <p id="breathText" class="quiet-line">今天辛苦了。不用急著滑下去，按住這裡，先陪自己呼吸一次。</p>
+      </div>
+
+      <div id="huntNotice" class="hunt-notice" hidden>
+        <p class="quiet-line">你有多久，沒有這樣什麼都不做地待五秒鐘了？<br />完美總是耀眼，但真實藏在陰影裡。找出 3 個被忽略的角落。</p>
+        <p id="huntCount" class="mono-subtle">0 / 3</p>
+        <div class="poster-stage hunt-poster-stage">
+          <img src="UNPLUG.jpg" alt="失聯的彼岸 UNPLUG" class="poster-img" />
+          <div class="poster-vignette"></div>
+          <div id="hotspots" class="hotspots">
+            <button class="hotspot" data-spot="0" style="left: 18%; top: 76%;" aria-label="陰影角落一"></button>
+            <button class="hotspot" data-spot="1" style="left: 74%; top: 82%;" aria-label="陰影角落二"></button>
+            <button class="hotspot" data-spot="2" style="left: 52%; top: 68%;" aria-label="陰影角落三"></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 第二樂章｜發展：空洞的回音與親手卸下標籤 -->
+    <section id="act2" class="act act-2">
+      <div class="like-chamber">
+        <button id="likeBtn" class="like-btn" type="button" aria-label="愛心">
+          <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.2">
+            <path d="M12 20.5s-7-4.4-9.2-8.6C1 8.5 3.1 4.5 7 4.5c2.1 0 3.7 1.1 5 2.7 1.3-1.6 2.9-2.7 5-2.7 3.9 0 6 4 4.2 7.4-2.2 4.2-9.2 8.6-9.2 8.6z" />
+          </svg>
+        </button>
+        <p id="likeCount" class="like-count"></p>
+        <p id="likeWhisper" class="like-whisper"></p>
+        <p id="likeCaption" class="quiet-line">按一下，試試看被喜歡的聲音。</p>
+        <p id="likeReflection" class="like-reflection" hidden>按了這麼多下，你真的有覺得被喜歡嗎？<br /><span class="like-reflection-sub">還是，你只是害怕自己不被看見？</span></p>
+      </div>
+
+      <div class="labels-chamber" id="labelsChamber">
+        <p class="quiet-line labels-hint">長按每一個標籤，親手把它卸下。</p>
+        <div class="labels-list">
+          <button type="button" class="label-item" data-label="0"><span>#自律</span><i class="label-fill"></i></button>
+          <button type="button" class="label-item" data-label="1"><span>#精緻</span><i class="label-fill"></i></button>
+          <button type="button" class="label-item" data-label="2"><span>#情緒穩定</span><i class="label-fill"></i></button>
+          <button type="button" class="label-item" data-label="3"><span>#零失誤</span><i class="label-fill"></i></button>
+          <button type="button" class="label-item" data-label="4"><span>#人生勝利組</span><i class="label-fill"></i></button>
+          <button type="button" class="label-item" data-label="5"><span>#事業有成</span><i class="label-fill"></i></button>
+        </div>
+        <p id="labelsReleaseMsg" class="labels-release-msg" hidden>不做到這些，你依然值得存在。</p>
+      </div>
+    </section>
+
+    <!-- 第三樂章｜衝突與轉折：沒發出去的話 -->
+    <section id="act3" class="act act-3">
+      <div class="noise-wall" id="noiseWall">
+        <p class="quiet-line noise-hint">輕觸那些曾壓在你身上的聲音。</p>
+        <div class="noise-chips">
+          <div class="noise-chip" data-chip="0">「要更努力」</div>
+          <div class="noise-chip" data-chip="1">「不要讓人失望」</div>
+          <div class="noise-chip" data-chip="2">「這不夠完美」</div>
+          <div class="noise-chip" data-chip="3">「別人都在往前」</div>
+          <div class="noise-chip" data-chip="4">「微笑」</div>
+          <div class="noise-chip" data-chip="5">「已讀不回很沒禮貌」</div>
+          <div class="noise-chip" data-chip="6">「再修一下圖」</div>
+        </div>
+      </div>
+
+      <!-- 沒發出去的話：無送出按鈕、3分支回應、打字/刪除聲 -->
+      <div class="unsent-chamber" id="unsentChamber">
+        <p class="quiet-line">寫一句你從沒發出去的話，或者就只是發呆。</p>
+        <div class="unsent-box" id="unsentBox">
+          <textarea
+            id="unsentInput"
+            class="unsent-input"
+            rows="3"
+            maxlength="120"
+            placeholder=""
+            aria-label="沒發出去的話"
+          ></textarea>
+          <div id="unsentParticles" class="unsent-particles" aria-hidden="true"></div>
+          <span id="unsentBreathDot" class="unsent-breath-dot" hidden aria-hidden="true"></span>
+        </div>
+        <p id="unsentResponse" class="unsent-response" hidden></p>
+        <button id="toDawnBtn" class="ghost-btn to-dawn-btn" type="button" hidden>走進微光</button>
+      </div>
+    </section>
+
+    <!-- 第四樂章｜高潮與釋放：雙軌讀詩與溫柔噪訊 -->
+    <section id="act4" class="act act-4">
+      <p id="timeGreeting" class="time-greeting"></p>
+
+      <div class="poem-flow" id="poemFlow">
+        <p class="poem-line">我們總在螢幕裡，修剪自己不規則的邊緣。</p>
+        <p class="poem-line">直到所有訊號斷開，才看見那些裂縫裡——</p>
+        <p class="poem-line">原來一直透著微光。</p>
+        <p class="poem-line poem-gap">世界總是催促你成為無瑕的樣子，</p>
+        <p class="poem-line">但真實從來不是一道需要滿分的考題。</p>
+        <p class="poem-line">你可以慢下來、可以犯錯、可以不確定，</p>
+        <p class="poem-line poem-gap">失去連線並不可怕。</p>
+        <p class="poem-line">可怕的是在滿格的喧囂裡，</p>
+        <p class="poem-line">忘了怎麼聽見自己的呼吸。</p>
+        <p class="poem-line poem-final">歡迎來到，不完美的彼岸。</p>
+      </div>
+      <p id="poemHint" class="poem-hint">輕觸螢幕，或慢慢滑動。</p>
+
+      <!-- 隱藏環境音彩蛋 -->
+      <div class="ambience-dots" aria-label="真實世界聲音">
+        <button type="button" class="ambience-dot" data-sound="rain" aria-label="雨聲"><span>雨</span></button>
+        <button type="button" class="ambience-dot" data-sound="train" aria-label="遠處電車"><span>電車</span></button>
+        <button type="button" class="ambience-dot" data-sound="wind" aria-label="風吹樹葉"><span>風</span></button>
+      </div>
+
+      <div class="stars-chamber">
+        <div id="starField" class="star-field" aria-hidden="true"></div>
+        <form id="starForm" class="star-form" autocomplete="off">
+          <input
+            id="starInput"
+            class="star-input"
+            type="text"
+            maxlength="80"
+            placeholder="寫下一件你今天犯的小錯，或覺得自己不夠好的地方..."
+          />
+          <button type="submit" class="star-submit">交給彼岸</button>
+        </form>
+        <p id="starMessage" class="quiet-line" hidden>它不會被修正，只會化作一顆安靜的星，即便不完美的你，也依然閃閃發光。</p>
+      </div>
+    </section>
+
+    <!-- 第五樂章｜尾聲：未完成簽名與紀念票根 -->
+    <section id="act5" class="act act-5">
+      <div class="signature-chamber">
+        <p class="quiet-line">不必寫得工整，也不必給誰看。在這裡畫一道你現在的心情。</p>
+        <canvas id="signatureCanvas" class="signature-canvas" width="600" height="220"></canvas>
+      </div>
+
+      <div class="ticket-chamber" id="ticket">
+        <img id="ticketSigOverlay" class="ticket-sig-overlay" alt="" hidden />
+        <p class="ticket-title">UNPLUG / 失聯紀念</p>
+        <p id="ticketMeta" class="ticket-meta"></p>
+      </div>
+
+      <div class="closing-chamber">
+        <div class="final-breath-dot" aria-hidden="true"></div>
+        <p class="quiet-line">外面的世界依然很吵，但沒關係。<br />記得今天在這裡，你曾經被允許不完美。</p>
+        <button id="leaveBtn" class="ghost-btn leave-btn" type="button">輕觸離開彼岸</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- 出口顯影：最終版海報與歸途低語 -->
+  <section id="farewellScreen" class="farewell-screen" hidden aria-label="失聯的彼岸 紀念海報">
+    <img id="farewellSigTrace" class="farewell-sig-trace" alt="" hidden />
+    <div class="farewell-poster-wrap" id="farewellPosterWrap">
+      <img src="UNPLUG_下載版.jpg" alt="失聯的彼岸 UNPLUG 紀念海報" class="farewell-poster-img" id="farewellPosterImg" />
+    </div>
+    <div id="farewellWhisper" class="farewell-whisper">
+      <p>歡迎回到吵鬧的世界。別忘了剛才安靜的自己。</p>
+      <p class="farewell-save-hint">（長按海報可保存紀念）</p>
+    </div>
+  </section>
+
+  <script src="app.js"></script>
+</body>
+</html>
